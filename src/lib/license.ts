@@ -59,15 +59,29 @@ export type Tier = "pro" | "enterprise";
  * @returns `CERID-PRO-` + base32 groups of 4.
  */
 export function generateLicenseKey(email: string, tier: Tier = "pro", daysValid = 365): string {
+  if (daysValid < 0) throw new Error("daysValid must be >= 0 (0 = perpetual)");
+  const expiryDay =
+    daysValid === 0 ? 0 : Math.floor(Date.now() / 1000 / SECONDS_PER_DAY) + daysValid;
+  return mintKey(email, tier, expiryDay);
+}
+
+/**
+ * Same key, expiring on an absolute day number (unix seconds / 86400) rather
+ * than N days from now — what the billing-period-bound issuance needs.
+ */
+export function generateLicenseKeyExpiringOnDay(email: string, tier: Tier, expiryDay: number): string {
+  if (!Number.isInteger(expiryDay) || expiryDay <= 0) {
+    throw new Error("expiryDay must be a positive whole day number");
+  }
+  return mintKey(email, tier, expiryDay);
+}
+
+function mintKey(email: string, tier: Tier, expiryDay: number): string {
   const privB64 = process.env.CERID_LICENSE_PRIVATE_KEY;
   if (!privB64) throw new Error("CERID_LICENSE_PRIVATE_KEY is not set");
   const tierByte = TIER_BYTES[tier];
   if (tierByte === undefined) throw new Error(`Unknown tier '${tier}'`);
-  if (daysValid < 0) throw new Error("daysValid must be >= 0 (0 = perpetual)");
-
-  const expiryDay =
-    daysValid === 0 ? 0 : Math.floor(Date.now() / 1000 / SECONDS_PER_DAY) + daysValid;
-  if (expiryDay > 0xffff) throw new Error("daysValid too large: expiry exceeds the representable range");
+  if (expiryDay > 0xffff) throw new Error("expiry exceeds the representable range");
 
   const emailFp = crypto.createHash("sha256").update(email.toLowerCase()).digest().subarray(0, 4);
   const payload = Buffer.alloc(8); // struct.pack(">HBBI", ...)
