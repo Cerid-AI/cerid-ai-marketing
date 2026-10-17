@@ -6,10 +6,9 @@ const nextConfig: NextConfig = {
   turbopack: {},
   // Local agents/browsers often hit 127.0.0.1 while Next binds "localhost".
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  // /pro is baked into released Cerid binaries (the community Plan & Billing
-  // pane links there), so it has to keep resolving for the life of those
-  // builds — it 404'd from v1.0.0 through v1.0.1. Permanent, not temporary:
-  // the canonical destination is /pricing and that will not move back.
+  // Released desktop builds link to /pro. Keep the redirect. /pricing no
+  // longer sells anything; it carries the same note as /contact. Permanent,
+  // because clients already cached the old 308.
   async redirects() {
     return [{ source: "/pro", destination: "/pricing", permanent: true }];
   },

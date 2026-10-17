@@ -1,6 +1,6 @@
-# Cerid AI Marketing Site
+# Cerid AI public site
 
-Marketing website for [cerid.ai](https://cerid.ai) — the self-hosted, privacy-first Personal AI Knowledge Companion.
+The public page for [cerid.ai](https://cerid.ai). A portfolio excerpt of the repository. There is no subscription. Mail about the project, including the work itself, goes to hello@cerid.ai.
 
 Built with Next.js 16, deployed on Vercel.
 
@@ -33,46 +33,17 @@ Deployed automatically via Vercel on push to `main`. The Vercel project is linke
 | `SENTRY_AUTH_TOKEN` | Yes | GitHub secret + Vercel env | Source map uploads during build |
 | `SENTRY_ENVIRONMENT` | No | Vercel env | Defaults to `production` |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | No | Vercel env | Client-side environment label |
-| `STRIPE_SECRET_KEY` | Yes (billing) | Vercel env | Stripe live secret key (`sk_live_…`) |
-| `STRIPE_WEBHOOK_SECRET` | Yes (billing) | Vercel env | Signing secret for `/api/stripe/webhook` (`whsec_…`) |
-| `STRIPE_PRICE_ID_PRO_MONTHLY` | Yes (billing) | Vercel env | Live $15/mo Pro price ID |
-| `STRIPE_PRICE_ID_PRO_ANNUAL` | Yes (billing) | Vercel env | Live $144/yr Pro price ID |
-| `STRIPE_PRICE_ID_ENTERPRISE_MONTHLY` | No | Vercel env | Enterprise price ID, if one is ever sold; a subscription moved to it mints an `enterprise` key |
-| `STRIPE_PRICE_ID_ENTERPRISE_ANNUAL` | No | Vercel env | Same, annual |
-| `CERID_LICENSE_PRIVATE_KEY` | Yes (billing) | Vercel env | Ed25519 signing key (raw32 b64) — mints license keys. Never commit. |
-| `STRIPE_PORTAL_URL` | No | Vercel env | Stripe-hosted Customer Portal login link; `/billing` redirects here |
-| `NEXT_PUBLIC_SITE_URL` | No | Vercel env | Canonical base for Stripe redirect URLs (defaults to `https://cerid.ai`) |
+| `NEXT_PUBLIC_SITE_URL` | No | Vercel env | Canonical site URL (defaults to `https://cerid.ai`) |
+
+Billing variables (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*`, `STRIPE_PORTAL_URL`, `CERID_LICENSE_PRIVATE_KEY`) are unused. Remove them from the Vercel project. In Stripe, confirm there is no active subscription, then deactivate the old prices, the customer portal, and the webhook aimed at `/api/stripe/webhook`. That route now returns 200 and discards the body so a leftover endpoint does not retry. It does not mint a key.
 
 Sentry org: `cerid-ai`, project: `cerid-ai-marketing`.
 
-## Billing
+## Contact
 
-This site is the **billing host** for Cerid Pro and owns the subscription lifecycle. The
-self-hosted app never talks to Stripe; it only verifies keys offline with its embedded public key.
+`/contact` is the mailbox. `hello@cerid.ai` is forwarded and is the address for a note about the project, including an offer for the work. `security@cerid.ai` is for a vulnerability report. `support@`, `privacy@`, and `contact@` are not accepted by the forwarder.
 
-- **`/pricing`** → `/api/checkout` creates a Stripe Checkout Session (monthly/annual, 14-day trial).
-- **`/success?session_id=…`** reads the **live subscription** behind the session and mints an
-  **Ed25519 license key** (signed with `CERID_LICENSE_PRIVATE_KEY`) valid to the end of the current
-  billing period **plus 7 days** (`GRACE_DAYS` in `src/lib/entitlement.ts`). The same URL is the
-  customer's retrieval link: after each renewal it mints a key for the new period; after a
-  cancellation, a failed renewal, or a move to an unknown price it stops minting and says why.
-- **`/api/stripe/webhook`** verifies the signature and records lifecycle events for the operator
-  log. It cannot recall or deliver keys (keys are offline artifacts; there is no email sender or
-  database here) — enforcement is the period-bound validity above. The endpoint must be
-  subscribed to `checkout.session.completed`, `customer.subscription.updated`,
-  `customer.subscription.deleted`, `invoice.payment_succeeded` and `invoice.payment_failed`
-  (Dashboard → Developers → Webhooks → Events to send).
-- **`/billing`** redirects to the Stripe-hosted Customer Portal login (`STRIPE_PORTAL_URL`) for
-  self-service subscription management — no secret key or customer lookup runs in this app.
-
-Why period-bound keys: a key cannot be taken back once issued, so its validity is the only thing
-that makes cancellation mean anything. Binding it to the paid period caps a lapsed subscriber at
-one period plus grace, and caps the cost of a missed webhook the same way.
-
-A customer who loses their success link can be re-issued a key by the operator with the
-internal repo's manual minter, against the subscription's email and period end.
-
-The Stripe secret key never leaves Vercel; the self-hosted app never holds it.
+`/pricing` and `/pro` stay as URLs. Released binaries redirect `/pro` to `/pricing`, and that page carries the same note as `/contact`. `/billing` redirects to `/contact`. `/success` does not mint a key.
 
 ## Stack
 

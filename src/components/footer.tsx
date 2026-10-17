@@ -1,5 +1,7 @@
 import Link from "next/link"
 
+import { HELLO_EMAIL } from "@/lib/contact"
+
 export function Footer() {
   return (
     <footer className="border-t border-border bg-background py-12">
@@ -11,15 +13,18 @@ export function Footer() {
               <span className="text-brand-gradient">CERID</span>
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Privacy-first AI knowledge companion. Your data stays yours.
+              A personal project. The public code is on GitHub.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              <a href={`mailto:${HELLO_EMAIL}`} className="hover:text-foreground">{HELLO_EMAIL}</a>
             </p>
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold">Product</h3>
+            <h3 className="text-sm font-semibold">Project</h3>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/features" className="hover:text-foreground">Features</Link></li>
-              <li><Link href="/pricing" className="hover:text-foreground">Pricing</Link></li>
+              <li><Link href="/features" className="hover:text-foreground">Repository</Link></li>
+              <li><Link href="/contact" className="hover:text-foreground">Contact</Link></li>
               <li><Link href="/security" className="hover:text-foreground">Security</Link></li>
               <li><Link href="/changelog" className="hover:text-foreground">Changelog</Link></li>
             </ul>

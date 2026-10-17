@@ -36,7 +36,7 @@ const DOC_SECTIONS = [
     docs: [
       { name: "Architecture Overview", desc: "Services, data flow, layer contracts, and the observability tier", href: `${GITHUB}/docs/ARCHITECTURE.md` },
       { name: "Changelog", desc: "Version history with features, improvements, and fixes", href: `${GITHUB}/CHANGELOG.md` },
-      { name: "Tier Comparison", desc: "Feature availability across Core, Pro, and Enterprise tiers", href: "/pricing" },
+      { name: "Contact", desc: "Write about the project, including the work itself", href: "/contact" },
     ],
   },
   {
@@ -45,7 +45,7 @@ const DOC_SECTIONS = [
     docs: [
       { name: "Security Architecture", desc: "Local-first design, encryption, infrastructure hardening", href: "/security" },
       { name: "Security Policy", desc: "Responsible disclosure process and supported-version policy", href: `${GITHUB}/SECURITY.md` },
-      { name: "License", desc: "FSL-1.1-ALv2 (Core, → Apache-2.0 after 2 years), Apache-2.0 (SDKs), BUSL-1.1 (plugins)", href: `${GITHUB}/LICENSE` },
+      { name: "License", desc: "The license file on the public repository", href: `${GITHUB}/LICENSE` },
     ],
   },
   {

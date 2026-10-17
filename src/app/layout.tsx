@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Cerid AI — Private AI Knowledge Companion",
   description:
-    "Self-hosted AI knowledge companion: claim verification, Constellation map, accumulating wiki, disclosed TrustScore. Free Core. Source-available FSL.",
+    "A personal, self-hosted knowledge companion: cited answers, a knowledge map, and a wiki. Source-available under FSL-1.1-ALv2. No subscription.",
   metadataBase: new URL("https://cerid.ai"),
   icons: {
     icon: "/favicon.ico",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Cerid AI — Private AI Knowledge Companion",
     description:
-      "Verified answers. Navigable knowledge map. Wiki that accumulates. Knowledge stores stay on your machine.",
+      "A personal project. Cited answers, a knowledge map, and a wiki. The public code is on GitHub.",
     url: "https://cerid.ai",
     siteName: "Cerid AI",
     type: "website",
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Cerid AI — Private AI Knowledge Companion",
     description:
-      "Self-hosted AI with claim verification, Constellation map, wiki, and TrustScore. Free Core · FSL source-available.",
+      "A personal, self-hosted knowledge companion. Source-available under FSL-1.1-ALv2. No subscription.",
     images: ["/demo-poster.jpg"],
   },
 }
@@ -57,7 +57,7 @@ const jsonLd = {
       url: "https://cerid.ai",
       logo: "https://cerid.ai/cerid-logo.svg",
       description:
-        "Self-hosted, privacy-first AI knowledge companion with claim verification and a live knowledge map.",
+        "A personal project. The public excerpt is a self-hosted knowledge companion.",
     },
     {
       "@type": "SoftwareApplication",
@@ -70,15 +70,15 @@ const jsonLd = {
         priceCurrency: "USD",
       },
       description:
-        "Private AI knowledge companion: hybrid retrieval, per-claim verification, Constellation map, accumulating wiki, disclosed TrustScore. Free Core.",
+        "Self-hosted knowledge companion with cited answers, a knowledge map, and a wiki. Source-available. No subscription.",
       url: "https://cerid.ai",
       downloadUrl: "https://github.com/Cerid-AI/cerid-ai",
     },
     {
       "@type": "VideoObject",
-      name: "Cerid AI product tour (90s)",
+      name: "Cerid AI tour (90s)",
       description:
-        "Live product sizzle: claim verification, Constellation explore, wiki, TrustScore, and local sources.",
+        "A short tour: claim verification, the knowledge map, the wiki, and local sources.",
       thumbnailUrl: "https://cerid.ai/demo-poster.jpg",
       contentUrl: "https://cerid.ai/cerid-90s-demo.mp4",
       uploadDate: "2026-08-16",

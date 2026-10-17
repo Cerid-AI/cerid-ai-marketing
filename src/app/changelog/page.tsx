@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge"
 
 export const metadata: Metadata = {
   title: "Changelog — Cerid AI",
-  description: "Follow Cerid AI's development journey — from first RAG prototype to a mature, privacy-first AI knowledge companion.",
+  description: "Historical notes on the public Cerid repository. Not a release schedule.",
 }
 
 const PHASES = [
@@ -187,8 +187,7 @@ export default function ChangelogPage() {
             Changelog
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-            A running log of what we ship. Each phase represents a focused sprint
-            of improvements to retrieval, agents, UX, or infrastructure.
+            A historical record through April 2026. This page is not a release schedule.
           </p>
         </div>
       </section>
