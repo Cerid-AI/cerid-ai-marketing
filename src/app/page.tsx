@@ -18,6 +18,7 @@ import {
 import { BrandShield } from "@/components/brand-shield"
 import { DemoVideo } from "@/components/demo-video"
 import { ExpandableCard } from "@/components/expandable-card"
+import { WorkStrip } from "@/components/work-strip"
 import { FEATURES } from "@/lib/content"
 import { REPO_URL } from "@/lib/contact"
 
@@ -208,6 +209,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <WorkStrip />
 
       <section className="py-20 bg-circuit">
         <div className="mx-auto max-w-3xl px-6 text-center">
