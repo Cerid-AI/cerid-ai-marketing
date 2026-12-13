@@ -44,3 +44,6 @@ next-env.d.ts
 public/cerid-30s-demo.gif
 # Optional PNG poster alias — JPEG is the canonical poster
 public/demo-poster.png
+
+# Local npm audit captures
+.audit-raw.*

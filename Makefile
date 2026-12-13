@@ -4,7 +4,7 @@
 # and are invoked through npm. The one thing that genuinely needs a target is
 # `push`, because the naive `git push` is a trap here (see below).
 
-.PHONY: help push install-hooks validate
+.PHONY: help push install-hooks validate audit-deps-json
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -19,3 +19,6 @@ install-hooks: ## Point git at scripts/hooks (pre-commit + pre-push)
 
 validate: ## Run the same checks the pre-push hook runs, without pushing
 	@bash scripts/hooks/pre-push --validate-only
+
+audit-deps-json: ## Print the A1 dependency-audit JSON
+	@node scripts/audit-deps.mjs

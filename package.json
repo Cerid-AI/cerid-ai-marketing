@@ -7,7 +7,7 @@
     "build": "NEXT_TURBOPACK=0 next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "sh -c 'node --experimental-strip-types --test src/lib/*.test.ts' --"
+    "test": "sh -c 'node --experimental-strip-types --test src/lib/*.test.ts scripts/*.test.mjs' --"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
