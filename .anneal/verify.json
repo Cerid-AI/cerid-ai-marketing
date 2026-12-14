@@ -1,0 +1,4 @@
+{
+  "landedMainProvision": ["node_modules"],
+  "sourceRoots": ["src/**", "scripts/**", "!src/**/*.test.ts", "!src/**/*.test.tsx", "!scripts/hooks/**"]
+}
