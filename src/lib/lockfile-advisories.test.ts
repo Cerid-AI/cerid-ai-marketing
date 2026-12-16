@@ -34,3 +34,19 @@ test("every cross-spawn in package-lock.json is at or above 7.1.1", () => {
     );
   }
 });
+
+// fnd-106ed65e0c4ffdc5a6be90fb: hono below 4.13.16 is affected by
+// GHSA-3gg2-335m-rxc6, GHSA-46wx-v44x-9hh2, GHSA-4h7h-rv7c-7m2v,
+// GHSA-4m76-xfj5-7975 and GHSA-h7mg-cq63-vhpq.
+test("fnd-106ed65e0c4ffdc5a6be90fb: node_modules/hono is at or above 4.13.16 and below 5.0.0", () => {
+  const lock = JSON.parse(
+    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
+  ) as { packages: Record<string, { version?: string }> };
+  const version = lock.packages["node_modules/hono"]?.version;
+  assert.ok(version, "node_modules/hono has no version");
+  assert.ok(
+    atLeast(version, [4, 13, 16]),
+    `node_modules/hono is ${version}, below patched 4.13.16`,
+  );
+  assert.ok(parse(version)[0] < 5, `node_modules/hono is ${version}, not below 5.0.0`);
+});
