@@ -50,3 +50,49 @@ test("fnd-106ed65e0c4ffdc5a6be90fb: node_modules/hono is at or above 4.13.16 and
   );
   assert.ok(parse(version)[0] < 5, `node_modules/hono is ${version}, not below 5.0.0`);
 });
+
+// fnd-ddc2d3802270033d1888ccef: minimatch 7.4.0 to 11.0.7 is affected by
+// GHSA-c859-jr93-m5j4; 11.0.8 is the only fix. Affected copies must be listed
+// here and covered by a time-boxed entry in security/accepted-advisories.json.
+const ACCEPTED_MINIMATCH_PATHS = [
+  "node_modules/@ts-morph/common/node_modules/minimatch",
+  "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
+  "node_modules/glob/node_modules/minimatch",
+];
+
+test("fnd-ddc2d3802270033d1888ccef: every affected minimatch is accepted and unexpired (GHSA-c859-jr93-m5j4)", () => {
+  const lock = JSON.parse(
+    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
+  ) as { packages: Record<string, { version?: string }> };
+  const accepted = JSON.parse(
+    readFileSync(
+      new URL("../../security/accepted-advisories.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { entries: { id: string; package: string; reeval: string }[] };
+  const entries = Object.entries(lock.packages).filter(([path]) =>
+    path.endsWith("node_modules/minimatch"),
+  );
+  assert.ok(entries.length > 0, "expected at least one minimatch entry");
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [path, { version }] of entries) {
+    assert.ok(version, `${path} has no version`);
+    const affected = atLeast(version, [7, 4, 0]) && !atLeast(version, [11, 0, 8]);
+    if (!affected) continue;
+    assert.ok(
+      ACCEPTED_MINIMATCH_PATHS.includes(path),
+      `${path} is ${version}, affected by GHSA-c859-jr93-m5j4 and not in ACCEPTED_MINIMATCH_PATHS`,
+    );
+    const entry = accepted.entries.find(
+      (e) => e.id === "GHSA-c859-jr93-m5j4" && e.package === "minimatch",
+    );
+    assert.ok(
+      entry,
+      `${path} is ${version}: no GHSA-c859-jr93-m5j4 entry in security/accepted-advisories.json`,
+    );
+    assert.ok(
+      entry.reeval >= today,
+      `${path} is ${version}: GHSA-c859-jr93-m5j4 reeval ${entry.reeval} is before today ${today}`,
+    );
+  }
+});
