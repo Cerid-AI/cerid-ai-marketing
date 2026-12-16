@@ -1,86 +1,102 @@
 #!/usr/bin/env bash
-# Generic pre-push hook: run full local validation before allowing a push, so
-# GitHub Action minutes are only spent on the merge-time/post-merge gate, not on
-# broken pushes. Auto-detects the repo's stack.
+# Generic pre-push hook: run local validation before allowing a push, so GitHub
+# Action minutes are only spent on the merge-time gate, not on broken pushes.
 #
 # Install: git config core.hooksPath scripts/hooks   (or: make install-hooks)
-# Escape hatch: git push --no-verify
+# Preferred entry point: scripts/safe-push.sh (or `make push`) — see why below.
+#
+# ---------------------------------------------------------------------------
+# WHY THIS HOOK IS SHAPED THIS WAY — the recurring "connection closed" failure
+# ---------------------------------------------------------------------------
+# `git push` opens the connection to the remote BEFORE running this hook,
+# because it needs the remote refs to feed the hook's stdin. Every second this
+# hook spends validating is a second that connection sits idle, and GitHub
+# closes idle SSH connections. The gate passes, git prints "pushing", and the
+# transfer dies with:
+#
+#     Connection to github.com closed by remote host.
+#
+# That cost five failed pushes across three repos on 2026-08-04/05. Trimming
+# what the hook runs only moves the threshold — the ORDERING is the defect, not
+# the duration.
+#
+# The usual escape, `git push --no-verify`, is worse than it looks: it also
+# skips the supply-chain guard (no AI-authored / attributed / backdated
+# commits, IronWorm IOC), trading a SECURITY check for a TRANSPORT problem.
+#
+# So the order is inverted. `scripts/safe-push.sh` validates FIRST, while no
+# connection is open, records the commit that passed, then pushes. This hook
+# finds that record and returns in seconds.
+#
+# Two invariants keep it honest:
+#   1. The supply-chain guard ALWAYS runs here, BEFORE the record is consulted,
+#      so no fast path and no hand-written record can skip it.
+#   2. The record is keyed to the exact commit being pushed and is only written
+#      from a clean tree, so it cannot vouch for content that is not shipping.
+# ---------------------------------------------------------------------------
+
 set -euo pipefail
 
-# `git push` opens the connection to the remote BEFORE running this hook, so
-# every second spent validating here leaves that connection idle and GitHub
-# eventually closes it ("Connection to github.com closed by remote host").
-# scripts/safe-push.sh calls this hook with --validate-only FIRST, records the
-# commit that passed, and only then pushes; the stamp check below lets the real
-# hook return in seconds. Prefer `make push`. Do NOT reach for --no-verify: the
-# supply-chain guard runs at the bottom of this file, so bypassing a TRANSPORT
-# problem would silently bypass a SECURITY check.
 VALIDATE_ONLY=false
 [ "${1:-}" = "--validate-only" ] && VALIDATE_ONLY=true
+
+cd "$(git rev-parse --show-toplevel)"
+
+# git EXPORTS its repository pointers to hooks, and this hook runs the repo's test suite. Any test
+# that shells out to `git` inherits them, and `cwd` does not decide which repository git writes to —
+# an ambient GIT_DIR outranks it. On 2026-08-05 that combination wrote `core.bare = true` and a
+# fixture identity into the operator's own .git/config, from a hook exactly like this one.
+# Cleared AFTER the `cd` above, so the hook still resolves its own repo the way git intended and
+# only what it spawns is scrubbed.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+      GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX GIT_QUARANTINE_PATH
 
 PUSHING_SHA=""
 if ! $VALIDATE_ONLY; then
   ZERO=0000000000000000000000000000000000000000
   deleting_only=true
   while read -r _l local_sha _r _rs; do
-    [ "$local_sha" != "$ZERO" ] && deleting_only=false
-    [ "$local_sha" != "$ZERO" ] && PUSHING_SHA="$local_sha"
+    if [ "$local_sha" != "$ZERO" ]; then
+      deleting_only=false
+      PUSHING_SHA="$local_sha"
+    fi
   done
   $deleting_only && exit 0
 fi
 
-cd "$(git rev-parse --show-toplevel)"
+fail() {
+  echo "── pre-push: ✗ $1 — push blocked ──"
+  echo "   Fix the failures above, then run: scripts/safe-push.sh"
+  exit 1
+}
 
-# git EXPORTS its repository pointers to hooks, and this hook runs a test suite.
-# Anything that shells out to `git` inherits them, and an ambient GIT_DIR
-# outranks cwd — that combination once wrote into the operator's own
-# .git/config. Cleared after the cd so the hook still resolves its own repo.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
-      GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX GIT_QUARANTINE_PATH
+# -- 1. Supply-chain guard: ALWAYS, first, before any record or early exit. ----
+if [ -f scripts/guard-no-ai-commits.sh ]; then
+  echo "[pre-push] supply-chain guard"
+  bash scripts/guard-no-ai-commits.sh || fail "supply-chain guard"
+fi
 
-STAMP=".git/prepush-validated"
+# -- 2. Did safe-push already validate this exact commit? ---------------------
+# The git dir, not ".git": in a linked worktree .git is a file, and the record could not be written.
+STAMP="$(git rev-parse --git-dir)/prepush-validated"
 if ! $VALIDATE_ONLY && [ -n "$PUSHING_SHA" ] && [ -f "$STAMP" ] \
    && [ "$(cat "$STAMP" 2>/dev/null)" = "$PUSHING_SHA" ]; then
   echo "── pre-push: ✓ $(printf '%.12s' "$PUSHING_SHA") already validated by safe-push — pushing ──"
   exit 0
 fi
 
+# -- 3. Otherwise validate here: correct, but this is the path that times out --
 if ! $VALIDATE_ONLY; then
   echo "   NOTE: validating inside the hook holds the remote connection open and can"
   echo "         fail with 'Connection to github.com closed by remote host'."
-  echo "         Prefer: make push"
+  echo "         Prefer: scripts/safe-push.sh"
 fi
-echo "── pre-push: full local validation ──"
+echo "── pre-push: local validation ──"
 
-# Prefer a repo-defined target if present (internal has `make ci-local`).
-if [ -f Makefile ] && grep -qE '^ci-local:' Makefile; then
-  make ci-local; echo "── pre-push: ✓ ──"; exit 0
-fi
-
-fail() { echo "── pre-push: ✗ $1 — push blocked (git push --no-verify to override) ──"; exit 1; }
-
-# Python backend (ruff + mypy + pytest) where a venv + sources exist.
-if [ -x .venv/bin/ruff ]; then
-  echo "[pre-push] python · ruff";  .venv/bin/ruff check . || fail "ruff"
-  [ -x .venv/bin/mypy ] && { echo "[pre-push] python · mypy"; .venv/bin/mypy . || fail "mypy"; }
-  if [ -x .venv/bin/pytest ]; then
-    echo "[pre-push] python · pytest"
-    .venv/bin/pytest -x -q -p no:cacheprovider -m "not benchmark_slo and not preservation" || fail "pytest"
-  fi
-fi
-
-# Node frontend (lint + typecheck + tests) where a package.json exists.
-for pkg in package.json src/web/package.json; do
-  [ -f "$pkg" ] || continue
-  dir=$(dirname "$pkg")
-  echo "[pre-push] node · $dir (lint/typecheck/test)"
-  ( cd "$dir" && \
-    { ! grep -q '"lint"' package.json || npm run -s lint; } && \
-    { ! grep -q '"typecheck"' package.json || npm run -s typecheck; } && \
-    { ! grep -q '"test"' package.json || npm test --silent -- --run 2>/dev/null || npx vitest run; } ) || fail "node:$dir"
-done
-
-# Supply-chain guard (always, where present).
-[ -f scripts/guard-no-ai-commits.sh ] && { echo "[pre-push] supply-chain guard"; bash scripts/guard-no-ai-commits.sh || fail "guard"; }
+# The repo's checks, the ones CI's typecheck, lint and test jobs run. node_modules comes from `npm ci`.
+[ -x node_modules/.bin/tsc ] || fail "node_modules is missing (npm ci)"
+echo "[pre-push] node · typecheck"; node_modules/.bin/tsc --noEmit || fail "typecheck"
+echo "[pre-push] node · lint"; npm run -s lint || fail "lint"
+echo "[pre-push] node · test"; npm test --silent || fail "test"
 
 echo "── pre-push: ✓ local validation passed ──"

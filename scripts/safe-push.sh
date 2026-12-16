@@ -25,7 +25,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 HOOK="scripts/hooks/pre-push"
-STAMP=".git/prepush-validated"
+# The git dir, not ".git": in a linked worktree .git is a file, and the record could not be written.
+STAMP="$(git rev-parse --git-dir)/prepush-validated"
 
 [ -f "$HOOK" ] || { echo "safe-push: $HOOK not found"; exit 1; }
 
