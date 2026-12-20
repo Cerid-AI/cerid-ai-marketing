@@ -51,6 +51,27 @@ test("fnd-106ed65e0c4ffdc5a6be90fb: node_modules/hono is at or above 4.13.16 and
   assert.ok(parse(version)[0] < 5, `node_modules/hono is ${version}, not below 5.0.0`);
 });
 
+// fnd-6212a3d433dc84e22a692e43: @hono/node-server below 2.1.6 is affected by
+// GHSA-jpvv-r467-5p4w. The parent range (@modelcontextprotocol/sdk) is
+// ^1.19.9 || ^2.0.5, so the pin stays on 2.x.
+test("fnd-6212a3d433dc84e22a692e43: every @hono/node-server is at or above 2.1.6 and below 3.0.0 (GHSA-jpvv-r467-5p4w)", () => {
+  const lock = JSON.parse(
+    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
+  ) as { packages: Record<string, { version?: string }> };
+  const entries = Object.entries(lock.packages).filter(([path]) =>
+    path.endsWith("node_modules/@hono/node-server"),
+  );
+  assert.ok(entries.length > 0, "expected at least one @hono/node-server entry");
+  for (const [path, { version }] of entries) {
+    assert.ok(version, `${path} has no version`);
+    assert.ok(
+      atLeast(version, [2, 1, 6]),
+      `${path} is ${version}, below patched 2.1.6 (GHSA-jpvv-r467-5p4w)`,
+    );
+    assert.ok(parse(version)[0] < 3, `${path} is ${version}, not below 3.0.0`);
+  }
+});
+
 // fnd-ddc2d3802270033d1888ccef: minimatch 7.4.0 to 11.0.7 is affected by
 // GHSA-c859-jr93-m5j4; 11.0.8 is the only fix. Affected copies must be listed
 // here and covered by a time-boxed entry in security/accepted-advisories.json.
