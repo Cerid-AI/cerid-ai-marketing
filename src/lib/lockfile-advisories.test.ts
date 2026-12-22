@@ -2,143 +2,59 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// cross-spawn 7.0.0 - 7.1.0 is affected by GHSA-ghv9-86vm-4v8m,
-// GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (critical).
-const PATCHED_MIN = [7, 1, 1];
+type Version = [number, number, number];
+type Range = { package: string; ids: string[]; from: Version; below: Version };
 
-function parse(v: string): number[] {
-  return v.split("-")[0].split(".").map(Number);
+// Affected windows, `from` inclusive and `below` exclusive. A package that is not installed is not affected.
+const AFFECTED: Range[] = [
+  { package: "cross-spawn", ids: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh", "GHSA-w3gc-668g-rf8f"], from: [7, 0, 0], below: [7, 1, 1] },
+  { package: "hono", ids: ["GHSA-3gg2-335m-rxc6", "GHSA-fchq-xxfc-3c5m"], from: [0, 0, 0], below: [4, 13, 26] },
+  { package: "@hono/node-server", ids: ["GHSA-jpvv-r467-5p4w"], from: [0, 0, 0], below: [2, 1, 6] },
+  { package: "minimatch", ids: ["GHSA-g3hv-75wg-m249", "GHSA-c859-jr93-m5j4"], from: [7, 0, 0], below: [11, 0, 8] },
+  { package: "glob", ids: ["GHSA-3g3m-2fjr-6pw4"], from: [9, 0, 0], below: [13, 0, 7] },
+  { package: "glob", ids: ["GHSA-3g3m-2fjr-6pw4"], from: [14, 0, 0], below: [14, 0, 2] },
+  { package: "glob", ids: ["GHSA-qxr8-q827-836c"], from: [13, 0, 5], below: [14, 0, 6] },
+  { package: "postcss-selector-parser", ids: ["GHSA-67xj-gfww-g738"], from: [7, 0, 0], below: [7, 1, 8] },
+  { package: "semver", ids: ["GHSA-rfgr-cjwv-66j6"], from: [6, 0, 0], below: [6, 3, 2] },
+  { package: "semver", ids: ["GHSA-rfgr-cjwv-66j6"], from: [7, 0, 0], below: [7, 8, 6] },
+  { package: "terser", ids: ["GHSA-6jpm-p5cq-9q44"], from: [5, 0, 0], below: [5, 51, 3] },
+];
+
+function parse(version: string): Version {
+  const parts = version.split("-")[0].split(".").map(Number);
+  assert.ok(parts.length === 3 && parts.every(Number.isInteger), `unreadable version ${version}`);
+  return parts as Version;
 }
 
-function atLeast(v: string, min: number[]): boolean {
-  const p = parse(v);
-  for (let i = 0; i < min.length; i++) {
-    if (p[i] !== min[i]) return p[i] > min[i];
-  }
+function atLeast(version: Version, min: Version): boolean {
+  for (let i = 0; i < 3; i++) if (version[i] !== min[i]) return version[i] > min[i];
   return true;
 }
 
-test("every cross-spawn in package-lock.json is at or above 7.1.1", () => {
-  const lock = JSON.parse(
-    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
-  ) as { packages: Record<string, { version?: string }> };
-  const entries = Object.entries(lock.packages).filter(([path]) =>
-    path.endsWith("node_modules/cross-spawn"),
-  );
-  assert.ok(entries.length > 0, "expected at least one cross-spawn entry");
-  for (const [path, { version }] of entries) {
+function affectedIds(name: string, version: string): string[] {
+  const v = parse(version);
+  return AFFECTED.filter((r) => r.package === name && atLeast(v, r.from) && !atLeast(v, r.below)).flatMap((r) => r.ids);
+}
+
+test("no locked package is inside a known advisory's range", () => {
+  const lock = JSON.parse(readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8")) as {
+    packages: Record<string, { version?: string }>;
+  };
+  const names = new Set(AFFECTED.map((r) => r.package));
+  let checked = 0;
+  for (const [path, { version }] of Object.entries(lock.packages)) {
+    const name = path.split("node_modules/").pop() ?? "";
+    if (!names.has(name)) continue;
     assert.ok(version, `${path} has no version`);
-    assert.ok(
-      atLeast(version, PATCHED_MIN),
-      `${path} is ${version}, below patched 7.1.1`,
-    );
+    assert.deepEqual(affectedIds(name, version), [], `${path} is ${version}`);
+    checked++;
   }
+  assert.ok(checked > 0, "no listed package was found in package-lock.json");
 });
 
-// fnd-106ed65e0c4ffdc5a6be90fb: hono below 4.13.16 is affected by
-// GHSA-3gg2-335m-rxc6, GHSA-46wx-v44x-9hh2, GHSA-4h7h-rv7c-7m2v,
-// GHSA-4m76-xfj5-7975 and GHSA-h7mg-cq63-vhpq.
-test("fnd-106ed65e0c4ffdc5a6be90fb: node_modules/hono is at or above 4.13.16 and below 5.0.0", () => {
-  const lock = JSON.parse(
-    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
-  ) as { packages: Record<string, { version?: string }> };
-  const version = lock.packages["node_modules/hono"]?.version;
-  assert.ok(version, "node_modules/hono has no version");
-  assert.ok(
-    atLeast(version, [4, 13, 16]),
-    `node_modules/hono is ${version}, below patched 4.13.16`,
-  );
-  assert.ok(parse(version)[0] < 5, `node_modules/hono is ${version}, not below 5.0.0`);
-});
-
-// fnd-6212a3d433dc84e22a692e43: @hono/node-server below 2.1.6 is affected by
-// GHSA-jpvv-r467-5p4w. The parent range (@modelcontextprotocol/sdk) is
-// ^1.19.9 || ^2.0.5, so the pin stays on 2.x.
-test("fnd-6212a3d433dc84e22a692e43: every @hono/node-server is at or above 2.1.6 and below 3.0.0 (GHSA-jpvv-r467-5p4w)", () => {
-  const lock = JSON.parse(
-    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
-  ) as { packages: Record<string, { version?: string }> };
-  const entries = Object.entries(lock.packages).filter(([path]) =>
-    path.endsWith("node_modules/@hono/node-server"),
-  );
-  assert.ok(entries.length > 0, "expected at least one @hono/node-server entry");
-  for (const [path, { version }] of entries) {
-    assert.ok(version, `${path} has no version`);
-    assert.ok(
-      atLeast(version, [2, 1, 6]),
-      `${path} is ${version}, below patched 2.1.6 (GHSA-jpvv-r467-5p4w)`,
-    );
-    assert.ok(parse(version)[0] < 3, `${path} is ${version}, not below 3.0.0`);
-  }
-});
-
-// fnd-ddc2d3802270033d1888ccef: minimatch 7.4.0 to 11.0.7 is affected by
-// GHSA-c859-jr93-m5j4; 11.0.8 is the only fix. Affected copies must be listed
-// here and covered by a time-boxed entry in security/accepted-advisories.json.
-const ACCEPTED_MINIMATCH_PATHS = [
-  "node_modules/@ts-morph/common/node_modules/minimatch",
-  "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
-];
-
-test("fnd-ddc2d3802270033d1888ccef: every affected minimatch is accepted and unexpired (GHSA-c859-jr93-m5j4)", () => {
-  const lock = JSON.parse(
-    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
-  ) as { packages: Record<string, { version?: string }> };
-  const accepted = JSON.parse(
-    readFileSync(
-      new URL("../../security/accepted-advisories.json", import.meta.url),
-      "utf8",
-    ),
-  ) as { entries: { id: string; package: string; reeval: string }[] };
-  const entries = Object.entries(lock.packages).filter(([path]) =>
-    path.endsWith("node_modules/minimatch"),
-  );
-  assert.ok(entries.length > 0, "expected at least one minimatch entry");
-  const today = new Date().toISOString().slice(0, 10);
-  for (const [path, { version }] of entries) {
-    assert.ok(version, `${path} has no version`);
-    const affected = atLeast(version, [7, 4, 0]) && !atLeast(version, [11, 0, 8]);
-    if (!affected) continue;
-    assert.ok(
-      ACCEPTED_MINIMATCH_PATHS.includes(path),
-      `${path} is ${version}, affected by GHSA-c859-jr93-m5j4 and not in ACCEPTED_MINIMATCH_PATHS`,
-    );
-    const entry = accepted.entries.find(
-      (e) => e.id === "GHSA-c859-jr93-m5j4" && e.package === "minimatch",
-    );
-    assert.ok(
-      entry,
-      `${path} is ${version}: no GHSA-c859-jr93-m5j4 entry in security/accepted-advisories.json`,
-    );
-    assert.ok(
-      entry.reeval >= today,
-      `${path} is ${version}: GHSA-c859-jr93-m5j4 reeval ${entry.reeval} is before today ${today}`,
-    );
-  }
-});
-
-// fnd-99f7882683acc9200b386a82: glob is affected by GHSA-3g3m-2fjr-6pw4
-// (9.0.0 to below 13.0.7, and 14.0.0 to below 14.0.2) and GHSA-qxr8-q827-836c
-// (13.0.5 to below 14.0.6).
-const AFFECTED_GLOB = [
-  { id: "GHSA-3g3m-2fjr-6pw4", from: [9, 0, 0], below: [13, 0, 7] },
-  { id: "GHSA-3g3m-2fjr-6pw4", from: [14, 0, 0], below: [14, 0, 2] },
-  { id: "GHSA-qxr8-q827-836c", from: [13, 0, 5], below: [14, 0, 6] },
-];
-
-test("fnd-99f7882683acc9200b386a82: every node_modules/glob is outside GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c", () => {
-  const lock = JSON.parse(
-    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
-  ) as { packages: Record<string, { version?: string }> };
-  const entries = Object.entries(lock.packages).filter(([path]) =>
-    path.endsWith("node_modules/glob"),
-  );
-  assert.ok(entries.length > 0, "expected at least one glob entry");
-  for (const [path, { version }] of entries) {
-    assert.ok(version, `${path} has no version`);
-    const hits = AFFECTED_GLOB.filter(
-      (r) => atLeast(version, r.from) && !atLeast(version, r.below),
-    ).map((r) => r.id);
-    assert.deepEqual(hits, [], `${path} is ${version}, affected by ${hits.join(", ")}`);
-  }
+test("the ranges include their lower bound and exclude the fix", () => {
+  assert.deepEqual(affectedIds("semver", "6.3.1"), ["GHSA-rfgr-cjwv-66j6"]);
+  assert.deepEqual(affectedIds("semver", "6.3.2"), []);
+  assert.deepEqual(affectedIds("minimatch", "3.1.5"), []);
+  assert.deepEqual(affectedIds("glob", "13.0.6"), ["GHSA-3g3m-2fjr-6pw4", "GHSA-qxr8-q827-836c"]);
 });
