@@ -78,7 +78,6 @@ test("fnd-6212a3d433dc84e22a692e43: every @hono/node-server is at or above 2.1.6
 const ACCEPTED_MINIMATCH_PATHS = [
   "node_modules/@ts-morph/common/node_modules/minimatch",
   "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
-  "node_modules/glob/node_modules/minimatch",
 ];
 
 test("fnd-ddc2d3802270033d1888ccef: every affected minimatch is accepted and unexpired (GHSA-c859-jr93-m5j4)", () => {
@@ -115,5 +114,31 @@ test("fnd-ddc2d3802270033d1888ccef: every affected minimatch is accepted and une
       entry.reeval >= today,
       `${path} is ${version}: GHSA-c859-jr93-m5j4 reeval ${entry.reeval} is before today ${today}`,
     );
+  }
+});
+
+// fnd-99f7882683acc9200b386a82: glob is affected by GHSA-3g3m-2fjr-6pw4
+// (9.0.0 to below 13.0.7, and 14.0.0 to below 14.0.2) and GHSA-qxr8-q827-836c
+// (13.0.5 to below 14.0.6).
+const AFFECTED_GLOB = [
+  { id: "GHSA-3g3m-2fjr-6pw4", from: [9, 0, 0], below: [13, 0, 7] },
+  { id: "GHSA-3g3m-2fjr-6pw4", from: [14, 0, 0], below: [14, 0, 2] },
+  { id: "GHSA-qxr8-q827-836c", from: [13, 0, 5], below: [14, 0, 6] },
+];
+
+test("fnd-99f7882683acc9200b386a82: every node_modules/glob is outside GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c", () => {
+  const lock = JSON.parse(
+    readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
+  ) as { packages: Record<string, { version?: string }> };
+  const entries = Object.entries(lock.packages).filter(([path]) =>
+    path.endsWith("node_modules/glob"),
+  );
+  assert.ok(entries.length > 0, "expected at least one glob entry");
+  for (const [path, { version }] of entries) {
+    assert.ok(version, `${path} has no version`);
+    const hits = AFFECTED_GLOB.filter(
+      (r) => atLeast(version, r.from) && !atLeast(version, r.below),
+    ).map((r) => r.id);
+    assert.deepEqual(hits, [], `${path} is ${version}, affected by ${hits.join(", ")}`);
   }
 });

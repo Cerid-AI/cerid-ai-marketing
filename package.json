@@ -33,6 +33,9 @@
     "typescript": "^5"
   },
   "overrides": {
-    "postcss": "^8.5.10"
+    "postcss": "^8.5.10",
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.9"
+    }
   }
 }
